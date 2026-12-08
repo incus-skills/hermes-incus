@@ -1,0 +1,98 @@
+# Hermes Environment Contract — Adapter Notes
+
+This document records the upstream environment abstraction relevant to an Incus implementation. It is not an Incus design decision.
+
+## The important reuse point
+
+Hermes' `BaseEnvironment` is more than an abstract shell wrapper. It owns shared command/session behaviour used by every terminal backend:
+
+- login-shell environment snapshot creation and re-use;
+- shell environment persistence policy;
+- current-working-directory tracking across commands;
+- command wrapping and cwd validation/fallback;
+- timeout and interrupt handling;
+- stdout/stderr capture and output bounds;
+- stdin handling;
+- long-lived/background process support through its process mixin;
+- default file extraction and realpath helpers.
+
+The upstream abstract methods are `_run_bash(...)` and `cleanup()`. A backend subclass supplies the transport that launches a Bash process in the target environment and releases the backend resource. It should not reimplement Hermes' shared `execute()` path unless a concrete incompatibility is demonstrated.
+
+The upstream public plugin API explicitly lists:
+- `agent.terminal_env_provider:TerminalEnvironmentProvider`
+- `tools.environments:BaseEnvironment`
+- `tools.environments.base:BaseEnvironment`
+
+Prefer the documented public import paths and validate against the Hermes version being targeted. Do not import private implementation modules merely because they are convenient in the current checkout.
+
+## Candidate adapter shape (not yet implemented)
+
+A likely minimal architecture is:
+
+1. `IncusProvider(TerminalEnvironmentProvider)`
+   - declares the backend name and display metadata;
+   - performs cheap availability checks and a separate fuller requirements check;
+   - describes provider classification/security semantics;
+   - creates an `IncusEnvironment` for the selected instance identity.
+
+2. `IncusEnvironment(BaseEnvironment)`
+   - ensures or attaches to the selected Incus instance;
+   - implements `_run_bash()` by launching a local Incus client process that executes Bash inside that instance, or by a deliberately implemented REST/WebSocket transport;
+   - implements `cleanup()` according to the chosen persistence policy;
+   - optionally implements `exec_prefix()` if the Incus client can provide the exact open-stdin/stdout stream semantics Hermes requires.
+
+3. Plugin entry point
+   - registers `IncusProvider()` through `ctx.register_terminal_environment_provider()`;
+   - uses a `plugin.yaml` manifest with `kind: backend`;
+   - stores non-secret configuration in Hermes plugin settings/config as appropriate, and obtains daemon credentials through a supported secret/config mechanism.
+
+This shape is a working hypothesis supported by the BaseEnvironment ABC and official Singularity plugin. It is not yet evidence that the Incus CLI or REST client satisfies every required process contract.
+
+## Transport choice remains open
+
+### CLI-mediated execution
+
+The Incus CLI already handles the Incus exec WebSocket handshake and framing. A subprocess such as `incus exec <instance> -- bash -c <script>` could provide a relatively small first adapter. The official Singularity plugin uses this general pattern: it launches a local client process for each Bash command and returns that process handle to `BaseEnvironment`.
+
+Questions to test:
+- Does the Incus CLI preserve stdin/stdout/stderr and exit status exactly as Hermes expects?
+- What flags/mode are needed for non-TTY and interactive stdin?
+- Can timeout/cancellation reliably terminate the remote command, not just the local client?
+- Does closing the local process always close the Incus exec session and stop the command?
+- Can the CLI run without prompting and with a clean, controlled environment?
+- How should remote daemon selection and TLS trust be configured without leaking credentials?
+
+### Direct REST/WebSocket execution
+
+The Incus API provides exec over an asynchronous operation and four WebSocket channels. This may provide tighter control over cancellation, process lifetime and remote transport, but requires implementing the operation wait, transient fd retrieval, concurrent channel setup, frame discrimination, and robust close/error handling.
+
+The Incus SFTP WebSocket is a separate protocol. It should not be added merely because it exists: Hermes' BaseEnvironment already supplies a default bounded file-fetch path over command execution. SFTP may become useful for performance or large-file operations, but that needs a demonstrated requirement.
+
+## Process and lifecycle distinctions
+
+Hermes environment lifecycle is not equivalent to instance lifecycle:
+
+- An environment object may be released while the underlying sandbox remains persistent and reusable.
+- `cleanup()` must accurately report whether the sandbox/processes are gone or remain reachable; background-process bookkeeping depends on this.
+- `stop_idle()` is a separate optional idle-reclamation operation in the wider backend lifecycle.
+- A persistent Incus instance may need to be stopped, not deleted, when idle; a disposable instance may be deleted at session teardown.
+- An instance that survives Hermes process restart needs deterministic identity and safe reattachment, not an in-memory random instance name.
+- Concurrent sessions must not attach to or delete each other's instances accidentally.
+
+The official Singularity plugin is a useful contrast, not a direct lifecycle template: it uses unique runtime instance names, an overlay directory for persistence, and stops its runtime instance during cleanup. Docker's backend has a more elaborate label-based reattachment and orphan-recovery model.
+
+## Security and scope
+
+- Provider `is_container` is a path/filesystem classification, not proof that an instance is sufficiently isolated to skip command approval.
+- `skip_container_guards` defaults to `is_container` in the ABC, but should be explicitly reasoned about for Incus, especially when host disk devices, privileged mode, device passthrough, or remote daemon access are configurable.
+- `strip_env_keys` protects vendor/client credentials from model-authored subprocesses. It does not by itself solve Incus daemon authentication, which may be a Unix socket or remote TLS client certificate.
+- `serves_hosted_scopes` is a much stronger multi-tenant contract requiring per-agent identity, scoped calls, long-lived process APIs and network isolation. Do not set it merely because Incus supports projects.
+- Terminal provider environments are documented as in-process objects; Hermes' `plugins.isolation: host` mode cannot carry the live environment object.
+
+## Evidence
+
+- Hermes BaseEnvironment: [`terminal_backends/environment.py`](https://github.com/NousResearch/hermes-agent/blob/9dcc0aec470f261d7f37eef53428b0532c01d0e4/terminal_backends/environment.py)
+- Hermes terminal provider: [`agent/terminal_env_provider.py`](https://github.com/NousResearch/hermes-agent/blob/9dcc0aec470f261d7f37eef53428b0532c01d0e4/agent/terminal_env_provider.py)
+- Hermes terminal plugin guide: [Terminal Environment Provider Plugins](https://github.com/NousResearch/hermes-agent/blob/9dcc0aec470f261d7f37eef53428b0532c01d0e4/website/docs/developer-guide/terminal-environment-plugin.md)
+- Official reference plugin: [Singularity provider and environment](https://github.com/NousResearch/hermes-official-plugins/tree/main/singularity)
+- Incus exec/SFTP protocol: [pinned Incus WebSocket session reference](https://github.com/incus-skills/incus-skills/blob/e9384162632acad6a6472ee06000b12d17de98a9/core/references/websocket-sessions.md)
