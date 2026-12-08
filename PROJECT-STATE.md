@@ -97,14 +97,14 @@ The phrase "Incus to the same extent as Docker" is not yet reduced to a feature 
 - **ZFS deployment baseline.** The maintainer has standardized the target cluster on ZFS. Treat this as deployment context, not a plugin-wide storage requirement. Verify Incus 7.4 refresh-migration constraints before relying on them; migration is not an initial plugin feature.
 - **Do not infer Docker semantics from matching option names.** Map each Hermes behaviour to an Incus capability and record mismatches explicitly.
 - **Preserve the security meaning of provider flags.** In particular, `skip_container_guards` is a security decision, not a convenience switch. An Incus instance with host mounts or privileged configuration may require different approval behaviour.
-- **Keep Incus access configurable.** Local Unix-socket access and remote Incus API access may have different authentication, trust, and failure characteristics; decide based on evidence and user requirements.
-- **Use the Incus API/Swagger capability where it is the better control surface.** CLI use is not assumed to be the only or preferred integration method.
+- **Remote TLS primary; local socket optional.** The maintainer selected remote HTTPS with TLS client certificates as the primary access path, with local Unix-socket access as an optional local mode. See [Decision 0003](docs/decisions/0003-remote-tls-primary.md).
+- **Separate API contract from runtime transport.** Use Swagger/OpenAPI as the API reference, the Incus CLI as the initial exec transport candidate, and direct Python REST/WebSocket only where tests demonstrate a CLI gap. Do not introduce a Go dependency into the Python plugin without a demonstrated need for a separate helper. See [transport investigation](docs/investigation/incus-api-cli-client-boundary.md).
 - **No Hermes core changes by default.** If an upstream generic seam is missing, first document the gap and the minimal generic extension needed.
 - **No credentials in model-readable subprocess environments.** Determine how Hermes provider secret stripping and Incus client authentication interact before implementation.
 
 ## Open questions
 
-1. Where will the Hermes process run relative to Incus, and which daemon access mode is required: local Unix socket, remote HTTPS/TLS, or both? See [daemon access boundary](docs/investigation/daemon-access-boundary.md).
+1. Which remote endpoint/configuration and TLS credential provisioning model should the plugin consume? Remote TLS is primary; local Unix socket is optional. See [Decision 0003](docs/decisions/0003-remote-tls-primary.md).
 2. What instance identity and persistence modes are required for the supported Hermes execution contexts? The provider's `task_id` is a context-dependent environment reuse key, not a universal agent identity; see [identity/persistence/cleanup investigation](docs/investigation/identity-persistence-cleanup.md).
 3. Which host directories should be mounted into an instance, and under what read/write policy?
 4. Should instances be created from images, profiles, pre-existing instances, or a combination?
@@ -115,6 +115,7 @@ The phrase "Incus to the same extent as Docker" is not yet reduced to a feature 
 ## Next investigation steps
 
 1. Trace the complete Docker path, including environment implementation, process lifecycle, file synchronization, persistence, mounts, network and security configuration.
+2. Validate the Incus CLI exec process contract against Hermes BaseEnvironment (stdin, stdout/stderr, exit status, cancellation, background processes and explicit remote/project selection).
 2. Trace the official Singularity plugin as a working external provider, including its environment class and tests.
 3. Inspect Incus API and CLI capabilities relevant to those contracts, using the existing Incus API/Swagger knowledge base as a reference where available.
 4. Build a capability/semantics matrix: Hermes contract × Docker behaviour × Incus mechanism × evidence × status/gap.
