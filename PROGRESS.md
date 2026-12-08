@@ -181,3 +181,14 @@ Cross-checking the pinned Hermes source exposed an important shell-contract refi
 Hermes' wait loop also requires a process-like handle with polling, output draining, stdin support and a kill path used on timeout/interruption. Therefore local CLI termination must be tested against remote process and descendant lifetime; it cannot be assumed to kill the remote process tree. The supplied reports about child survival, Incus 7.5 event-listener fragility and a keepalive/RST race remain test hypotheses pending independent verification.
 
 Updated `docs/investigation/incus-api-cli-client-boundary.md` with the comparison and its implications. The selected transport strategy is unchanged: CLI first, direct Python REST/WebSocket only for a demonstrated gap, and no Go runtime dependency without a separate justification.
+
+
+## 2026-12-08 — Execution conformance and evidence traceability formalised
+
+Created [execution-conformance-traceability.md](docs/investigation/execution-conformance-traceability.md) and integrated it into the API/CLI/client boundary investigation, capability matrix and project state.
+
+The maintainer clarified that the separate incus-skills audit/update process includes inspection of the upstream specification, derivation of matching endpoints, and subsequent testing against an operational Incus node API server. Accordingly, incus-skills operational records are treated as secondary empirical evidence where the specific test provenance and conditions are identifiable—not as merely untested derivations. hermes-incus primary verification remains reserved for reproducible tests against its own declared target conditions.
+
+The new traceability model distinguishes specification (E1), API-derived documentation (E2), incus-skills operational evidence (E3), open/unverified claims (E4), and hermes-incus primary conformance (E5). It makes recorded-output/non-WebSocket and live WebSocket exec separate execution modes and requires a mode dimension in every applicable test. It also records the four-channel handshake, timeout/cancellation implications, remote descendant-process uncertainty, output integrity, long-silent-command hypotheses, explicit endpoint/project selection, concurrency questions and mode-specific result paths.
+
+The proposed CLI-to-WebSocket escalation triggers are explicitly hypotheses pending confirmation against Hermes call paths. No implementation or transport change has been made. The next work is to map the existing incus-skills operational tests to E3 evidence with provenance, then run only the target-specific and Hermes-specific gaps against the selected daemon configuration.
