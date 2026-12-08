@@ -111,3 +111,12 @@ Findings:
 - Therefore, environment-object teardown, Incus instance lifetime and logical agent lifetime must remain distinct.
 
 Created [identity-persistence-cleanup.md](docs/investigation/identity-persistence-cleanup.md), refined the environment contract and capability matrix, and clarified the open question in PROJECT-STATE. No Incus persistence policy was selected and no implementation abstraction was added.
+
+
+## 2026-12-08 — Incus daemon access boundary investigated
+
+Reused the pinned Incus skills knowledge base to confirm the two documented API access modes: local Unix socket and remote HTTPS authenticated by TLS client certificates.
+
+Clarified three distinct locations: the Hermes/plugin process, the Incus daemon endpoint it controls, and the Incus member currently hosting the instance. A multi-node overlay network may provide reachability, but does not determine the plugin's access mode or transfer network management into plugin scope.
+
+Created [daemon-access-boundary.md](docs/investigation/daemon-access-boundary.md), linked it from PROJECT-STATE and updated the capability matrix. The deployment topology remains open; no local-only or remote-only implementation choice has been made.
