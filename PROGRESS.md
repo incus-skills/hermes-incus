@@ -37,3 +37,17 @@ The earlier proposal's API outline was substantially aligned with the current up
 ### Next
 
 Map the actual Docker implementation and Singularity plugin against the provider contract before writing Incus code.
+
+
+## 2026-12-08 — Existing Incus skills knowledge base connected
+
+Identified and inspected the existing operational Incus skills repository at pinned revision `e9384162632acad6a6472ee06000b12d17de98a9`, whose source provenance points to Incus v7.0.1 Swagger `doc/rest-api.yaml` (blob `a16c6804c689d0864cb1989cc43902919c4d3fc3`). Relevant material includes the core async-operation and WebSocket-session references, plus instance lifecycle, exec, device, security, limits and state references.
+
+The initial matrix now captures the most consequential semantic differences:
+- Incus create and start are separate asynchronous operations.
+- Incus exec is an async operation with transient stdin/stdout/stderr/control WebSocket channels.
+- Incus SFTP is a separate WebSocket session, with the CLI handling protocol details for file operations.
+- Incus containers and VMs have different security and resource-limit semantics.
+- Incus mounts and network configuration are expressed as instance devices.
+
+Created `docs/investigation/capability-matrix.md` to track Hermes contract, Docker behaviour, Incus mechanism and unresolved mapping separately. No implementation assumptions have been frozen.
