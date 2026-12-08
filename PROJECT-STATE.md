@@ -81,7 +81,7 @@ The phrase "Incus to the same extent as Docker" is not yet reduced to a feature 
 - Running foreground commands with correct cwd, environment, timeout, exit status, stdout/stderr, and cancellation semantics.
 - Supporting long-lived/background processes and interactive stdin/stdout streams.
 - Making Hermes file tools and code execution operate on the same filesystem as terminal commands.
-- Defining persistence and identity across turns, sessions, Hermes process restarts, and profiles.
+- Defining persistence and identity across turns, sessions, Hermes process restarts, and profiles. Do not equate `task_id` with logical agent identity or `cleanup()` with instance deletion.
 - Mapping CPU, memory, disk, and other resource controls.
 - Defining network policy and the security boundary for the instance.
 - Defining host-path mounts, project/workspace access, and credential/skill visibility.
@@ -105,7 +105,7 @@ The phrase "Incus to the same extent as Docker" is not yet reduced to a feature 
 ## Open questions
 
 1. Is the primary deployment a local Incus daemon, a remote Incus server, or both?
-2. What should the instance identity and persistence model be: shared per Hermes profile, per session, per task, or selectable?
+2. What instance identity and persistence modes are required for the supported Hermes execution contexts? The provider's `task_id` is a context-dependent environment reuse key, not a universal agent identity; see [identity/persistence/cleanup investigation](docs/investigation/identity-persistence-cleanup.md).
 3. Which host directories should be mounted into an instance, and under what read/write policy?
 4. Should instances be created from images, profiles, pre-existing instances, or a combination?
 5. Which Docker capabilities are actually in use / desired in Hermes (resource controls, networking, volumes, host user mapping, image pinning, etc.)?
