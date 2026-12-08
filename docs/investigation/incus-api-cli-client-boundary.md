@@ -61,3 +61,44 @@ A restricted TLS identity should be used where supported by the selected Incus v
 - [Pinned Incus WebSocket session reference](https://github.com/incus-skills/incus-skills/blob/e9384162632acad6a6472ee06000b12d17de98a9/core/references/websocket-sessions.md)
 - [Hermes BaseEnvironment](https://github.com/NousResearch/hermes-agent/blob/9dcc0aec470f261d7f37eef53428b0532c01d0e4/terminal_backends/environment.py)
 - [Hermes terminal provider contract](https://github.com/NousResearch/hermes-agent/blob/9dcc0aec470f261d7f37eef53428b0532c01d0e4/agent/terminal_env_provider.py)
+
+
+## Comparative evidence from incus-skills
+
+The maintainer's separate `incus-skills/incus-skills` project was inspected as an evidence source, not as a proposed dependency or implementation to adopt. The inspected revision is `e9384162632acad6a6472ee06000b12d17de98a9`; its README identifies the knowledge tree as a version-pinned, generated/curated Markdown reference with no runtime dependency, and records Incus v7.0.1 as its API baseline.
+
+The exec references clarify two distinct Incus execution modes:
+
+- **Recorded non-WebSocket exec:** `record-output=true`, `wait-for-websocket=false`; the caller waits for the operation and retrieves recorded stdout/stderr. The reference describes this as suitable for bounded commands that do not need a live session.
+- **Live WebSocket exec:** an asynchronous operation exposes transient fd tokens for stdin, stdout, stderr and a control channel. The client must fetch operation metadata promptly and establish all four WebSockets concurrently. The control channel carries JSON control/exit information; the other channels carry raw I/O bytes. The reference says a WebSocket drop should be detected and reconciled against operation state.
+
+This reinforces that recorded output is not a substitute for a live process abstraction. It also identifies the protocol complexity a direct REST/WebSocket implementation would own. It does not prove that Hermes needs a direct implementation: the Incus CLI remains the first candidate to test because it already implements the protocol.
+
+### Hermes-specific correction: preserve Bash, not generic shell semantics
+
+The pinned Hermes `BaseEnvironment` builds a Bash script before calling `_run_bash()`. The environment's shared wrapper relies on Bash-specific behaviour and markers for session environment snapshots, cwd persistence and pipeline status. The Incus adapter must execute the supplied script with Bash (including the appropriate login/non-login mode), not unconditionally replace it with `/bin/sh -c`. The `/bin/sh -c` examples in the Incus skills reference demonstrate how to pass a shell command through the raw Incus API; they do not define the shell required by Hermes.
+
+### Timeout and cancellation implications
+
+Hermes' shared wait loop polls a process-like handle, drains its output, watches for interrupts, and calls the backend's `_kill_process()` when interrupted or timed out. Its process abstraction therefore requires more than starting a command and collecting its final output. A local CLI subprocess that is killed must be tested for the fate of the remote exec operation and its descendants. Killing the local client is not, without evidence, proof that the remote process tree is gone.
+
+The Incus skills reference states that closing all four exec WebSockets ends the exec process/session, but it does not establish process-group semantics for descendants. The supplied reports about child survival, event-listener stream loss in Incus 7.5+, and a keepalive/RST race are useful hypotheses for targeted tests; they are not verified by the inspected skills snapshot. In particular, the skills snapshot is based on Incus v7.0.1, so it cannot validate later 7.5 behaviour.
+
+### What transfers, and what does not
+
+| Evidence from incus-skills | Relevance to hermes-incus |
+|---|---|
+| Four-channel live exec and transient fd map | Directly informs the REST/WebSocket escalation design and its race/concurrency tests |
+| Recorded output is non-live and non-cancellable | Rules out assuming it is equivalent to Hermes' process handle |
+| Concurrent WebSocket setup and frame discrimination | Concrete protocol requirements if direct WebSocket transport is ever justified |
+| Async operation polling and extension gates | Useful for lifecycle/control API work, subject to the actual supported Incus version |
+| Markdown skill architecture, generation pipeline, module boundaries | Not an implementation dependency or architecture requirement for this plugin |
+| MCP-facing single-tool abstraction | Not evidence that Hermes needs MCP or that this plugin should become an MCP server |
+
+The current transport decision is unchanged: test the CLI against the actual Hermes contract first. If it fails, isolate the demonstrated gap and compare a Python REST/WebSocket implementation with a separately packaged Go helper. Do not import the skills repository, its abstractions, or its MCP framing into the plugin merely because they are available.
+
+Source references:
+- [incus-skills README at inspected revision](https://github.com/incus-skills/incus-skills/blob/e9384162632acad6a6472ee06000b12d17de98a9/README.md)
+- [Incus exec reference](https://github.com/incus-skills/incus-skills/blob/e9384162632acad6a6472ee06000b12d17de98a9/instances/references/exec.md)
+- [Incus WebSocket sessions reference](https://github.com/incus-skills/incus-skills/blob/e9384162632acad6a6472ee06000b12d17de98a9/core/references/websocket-sessions.md)
+- [Hermes BaseEnvironment at pinned baseline](https://github.com/NousResearch/hermes-agent/blob/9dcc0aec470f261d7f37eef53428b0532c01d0e4/terminal_backends/environment.py)
