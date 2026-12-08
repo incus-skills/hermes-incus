@@ -137,3 +137,17 @@ Expanded `docs/investigation/daemon-access-boundary.md` with the option matrix a
 
 No connection mode, CLI/API transport, or deployment topology has been selected. The next decision still requires the maintainer's intended Hermes process placement and initial access requirements.
 
+## 2026-12-08 — Incus remote configuration and authorization examined
+
+Checked current official Incus documentation in addition to the pinned Incus v7.0.1 skills snapshot.
+
+Findings:
+- The CLI supports multiple named remotes, a predefined local remote, mutable default-remote selection, per-remote project selection and remote-specific TLS client credentials.
+- Depending on the mutable default remote would make provider operations sensitive to ambient user configuration; the adapter must select its daemon target explicitly.
+- A selected/default project is not an authorization boundary. Restricted TLS client certificates can be limited to specified projects.
+- The pinned skills snapshot records TLS remote authentication; current official documentation also describes OIDC. Authentication support must be checked against the actual Incus compatibility floor.
+
+The transport comparison now records the CLI as the lower-protocol-complexity candidate because it reuses Incus client configuration and protocol handling, while still requiring explicit endpoint/project selection and tested process semantics. Direct REST/WebSocket remains an option if a demonstrated requirement justifies owning the protocol details.
+
+No CLI/API transport, authentication mode or deployment topology has been selected.
+
