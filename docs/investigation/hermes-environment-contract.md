@@ -48,7 +48,11 @@ A likely minimal architecture is:
 
 This shape is a working hypothesis supported by the BaseEnvironment ABC and official Singularity plugin. It is not yet evidence that the Incus CLI or REST client satisfies every required process contract.
 
-## Transport choice remains open
+## Initial transport strategy
+
+Remote TLS is the primary daemon access path; local Unix-socket access is an optional alternate mode. The Incus Swagger/OpenAPI document is the API contract reference, not a runtime dependency. The Incus CLI is the initial exec transport candidate because it already implements the Incus exec WebSocket protocol. Direct Python REST/WebSocket should be introduced only when conformance tests demonstrate a CLI limitation. A Go client would require a separately built helper/service or binding; it is not an ordinary Python dependency and is not justified for v1. See [the API/CLI/client boundary investigation](incus-api-cli-client-boundary.md) and [Decision 0003](../decisions/0003-remote-tls-primary.md).
+
+## Transport choice remains open only at the operation level
 
 ### CLI-mediated execution
 
