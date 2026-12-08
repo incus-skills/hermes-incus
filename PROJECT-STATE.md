@@ -6,6 +6,8 @@ Investigate and build an external Hermes Agent terminal-environment plugin backe
 
 The repository is the durable record of the investigation. Keep verified upstream behaviour, Incus behaviour, design hypotheses, decisions, and unresolved questions distinguishable.
 
+The wider intended deployment context is a distributed Hermes agent system: thin orchestrator profiles delegate to named agent profiles; external coordination may schedule and coordinate agents across Incus nodes; Incus provides their execution environments; and Headscale/Tailscale may provide node connectivity. This context informs compatibility requirements, but does not expand this plugin's ownership.
+
 ## Current status
 
 **Phase:** upstream contract discovery and adapter design.
@@ -54,6 +56,21 @@ The repository is the durable record of the investigation. Keep verified upstrea
 - [Plugin context registration API](https://github.com/NousResearch/hermes-agent/blob/9dcc0aec470f261d7f37eef53428b0532c01d0e4/hermes_cli/plugins_context.py)
 - [Official Singularity provider](https://github.com/NousResearch/hermes-official-plugins/tree/main/singularity)
 
+## Architectural context and ownership boundary
+
+The plugin is being designed with a wider distributed Hermes-agent architecture in view, including profile-based delegation, external cluster coordination, persistent agents distributed across Incus nodes, and possible movement of their Incus execution environments between nodes. These are context and compatibility pressures, not a mandate for this plugin to implement the surrounding system.
+
+**Architectural compatibility without architectural ownership** is an accepted project constraint (see [Decision 0002](docs/decisions/0002-architectural-compatibility-without-ownership.md)). The plugin owns its bounded Incus/Hermes integration. It does not own agent orchestration, profile delegation, cluster scheduling, leases, heartbeats, capability discovery, reassignment, A2A communication, overlay-network management, or cluster-wide migration policy.
+
+Design implications:
+- Do not bind logical agent identity to an Incus node or transient container name where the provider contract permits a stable external identity.
+- Distinguish terminal-environment object lifetime from Incus instance lifetime; cleanup must follow explicit ownership/persistence semantics and must not accidentally destroy externally managed persistent agents.
+- Keep daemon access, instance references and lifecycle operations composable with external controllers; do not assume the plugin is the sole actor managing an instance.
+- Do not embed a scheduler, cluster membership protocol, lease manager, agent supervisor or migration coordinator in the plugin.
+- Do not require a particular cluster coordinator, delegation plugin, Headscale/Tailscale deployment or storage topology as a universal plugin dependency.
+- Treat migration compatibility as a design consideration for identity, reattachment and lifecycle semantics, not as a requirement to implement migration orchestration.
+- Keep these as design constraints and test questions, not speculative features or abstractions. Implement only what the Hermes provider contract and demonstrated Incus integration require.
+
 ## Scope under investigation
 
 The phrase "Incus to the same extent as Docker" is not yet reduced to a feature checklist. Investigate the following capabilities separately; do not assume they are all required for a first usable release.
@@ -76,6 +93,7 @@ The phrase "Incus to the same extent as Docker" is not yet reduced to a feature 
 
 - **No implementation contract is frozen yet.** The provider ABC is confirmed; Incus API choices, environment object shape, and lifecycle model are not.
 - **Containers first.** The initial implementation and tests target Incus system containers only. VM support is deferred; keep the provider design reasonably extensible but do not introduce VM branches or abstractions without a concrete need.
+- **Architectural compatibility without architectural ownership.** The wider distributed-agent architecture informs identity, persistence, cleanup, reattachment and composability decisions. The plugin does not implement orchestration, cluster coordination, agent delegation, A2A, node networking or migration policy.
 - **ZFS deployment baseline.** The maintainer has standardized the target cluster on ZFS. Treat this as deployment context, not a plugin-wide storage requirement. Verify Incus 7.4 refresh-migration constraints before relying on them; migration is not an initial plugin feature.
 - **Do not infer Docker semantics from matching option names.** Map each Hermes behaviour to an Incus capability and record mismatches explicitly.
 - **Preserve the security meaning of provider flags.** In particular, `skip_container_guards` is a security decision, not a convenience switch. An Incus instance with host mounts or privileged configuration may require different approval behaviour.
