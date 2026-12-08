@@ -68,6 +68,17 @@ The Incus API provides exec over an asynchronous operation and four WebSocket ch
 
 The Incus SFTP WebSocket is a separate protocol. It should not be added merely because it exists: Hermes' BaseEnvironment already supplies a default bounded file-fetch path over command execution. SFTP may become useful for performance or large-file operations, but that needs a demonstrated requirement.
 
+## Task identity, persistence and cleanup semantics
+
+The upstream provider contract and lifecycle implementation make several distinctions that matter to an Incus adapter:
+
+- The provider's `task_id` is documented as a key for reuse/persistence, but core derives it according to execution context. Persistent Docker is commonly profile/workspace-scoped; non-persistent modes can be session-isolated; delegated children can alias a parent environment; hosted scopes replace it with an agent-scoped sandbox key. It is not a universal logical-agent identifier.
+- `container_config.container_persistent` and `session_isolated_when_nonpersistent` are Hermes environment policy signals. They do not alone determine whether an Incus instance is detached, stopped, retained or deleted.
+- `BaseEnvironment.cleanup()` means release backend resources. The concrete effect is backend-defined. Docker may leave a persistent container running, suspend an idle workspace, or remove a session-scoped container. The external Singularity plugin stops its runtime instance while retaining persistent filesystem state separately.
+- Hosted scopes are a distinct, stronger contract: Hermes supplies `SandboxIdentity(tenant, agent)`, requires scope-aware operations including `cleanup()` and `stop_idle()`, and defines idle suspension separately from explicit destruction. Ordinary local profile delegation must not be assumed to use this mode.
+
+Therefore, the Incus adapter must not map `task_id` directly to logical agent identity by default, and must not make environment-object teardown synonymous with Incus instance deletion. See [the focused investigation record](identity-persistence-cleanup.md) for source links and unresolved policy questions.
+
 ## Wider-system compatibility and ownership boundary
 
 The wider intended deployment may run persistent Hermes agents in Incus instances distributed across nodes, with external components handling profile delegation and cluster coordination. That context must inform the adapter's lifecycle semantics without turning the adapter into an agent orchestrator.
