@@ -97,3 +97,17 @@ Design consequences recorded:
 - Do not add speculative abstractions or implement adjacent systems merely because they appear in the wider architecture.
 
 Created [Decision 0002](docs/decisions/0002-architectural-compatibility-without-ownership.md) and updated project state, README and the capability/semantics matrix accordingly. The containers-first decision remains unchanged.
+
+
+## 2026-12-08 — Hermes task identity and cleanup semantics investigated
+
+Inspected the pinned Hermes provider ABC, backend factory, environment lifecycle, Docker backend and hosted-scope implementation, alongside the external Singularity provider/environment.
+
+Findings:
+- `task_id` is a context-dependent environment-cache/reuse key, not a universal logical agent identifier. The resolver distinguishes task overrides, non-persistent session isolation, profile/workspace-scoped persistent Docker, delegated-child aliases and hosted-agent identity.
+- Hosted scopes use a separate `SandboxIdentity(tenant, agent)`; the ordinary task key is replaced. This is a distinct Hermes mode and must not be assumed for ordinary local profile delegation.
+- `container_persistent` and `session_isolated_when_nonpersistent` are Hermes policy signals, not a complete Incus lifecycle specification.
+- `BaseEnvironment.cleanup()` means backend-defined resource release. Docker can leave a persistent container running, suspend an idle workspace or remove a session-scoped container. The external Singularity plugin stops its runtime instance while persistent filesystem state is retained separately.
+- Therefore, environment-object teardown, Incus instance lifetime and logical agent lifetime must remain distinct.
+
+Created [identity-persistence-cleanup.md](docs/investigation/identity-persistence-cleanup.md), refined the environment contract and capability matrix, and clarified the open question in PROJECT-STATE. No Incus persistence policy was selected and no implementation abstraction was added.
