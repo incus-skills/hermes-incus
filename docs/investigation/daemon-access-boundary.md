@@ -53,3 +53,33 @@ The answer determines the first supported authentication/configuration path and 
 - [Incus core skill — authentication modes](https://github.com/incus-skills/incus-skills/blob/e9384162632acad6a6472ee06000b12d17de98a9/core/SKILL.md)
 - [Incus server configuration reference](https://github.com/incus-skills/incus-skills/blob/e9384162632acad6a6472ee06000b12d17de98a9/core/references/config.md)
 - [Incus instances skill — lifecycle and project scope](https://github.com/incus-skills/incus-skills/blob/e9384162632acad6a6472ee06000b12d17de98a9/instances/SKILL.md)
+
+## Design-independent requirements and deployment options
+
+The deployment location has not been selected. The current evidence supports keeping the following options open rather than treating local and remote access as mutually exclusive product architectures.
+
+| Hermes/plugin process location | Incus access path | What this implies | What remains deployment-specific |
+|---|---|---|---|
+| On an Incus member | Local Unix socket | The process must be granted access to the daemon socket; socket access is a privileged host capability. | Which member hosts Hermes, socket permissions, local failure domain and whether this is sufficient for the intended cluster operations. |
+| Outside the Incus cluster | Remote HTTPS with TLS client certificate | The process needs network reachability to the API endpoint and provisioned client trust material. | Endpoint discovery, certificate issuance/rotation/revocation, network policy and daemon authorization. |
+| Inside an Incus instance | Remote HTTPS with TLS client certificate | The process is still a remote API client from the daemon's perspective; container placement does not make the daemon local. | How control-plane credentials are provisioned and protected inside that runtime, and whether the agent should have any direct daemon authority. |
+| Mixed / multiple placements | Explicitly configured local or remote access | More than one access mode may be useful, but the provider must not silently select an endpoint based on ambient machine state. | Which modes are supported initially and how endpoint selection is configured per provider/environment. |
+
+These are deployment options, not decisions. In particular, the wider architecture does not imply that Hermes must run inside the containers it manages, nor that it must run on an Incus member.
+
+### Requirements that do not depend on the selected topology
+
+1. **Explicit control-plane target.** The provider must know which Incus daemon/client context it is using. Avoid silently inheriting an ambient default that could direct lifecycle operations to an unintended daemon.
+2. **Separate control and execution credentials.** Incus client credentials belong to the provider's control plane. They must not be forwarded into commands executed inside the target instance or made available through its filesystem mounts.
+3. **Least-privilege access.** The chosen Unix-socket or TLS identity should have only the Incus authority required by the configured provider operations. The exact authorization mechanism and scope need separate verification.
+4. **Endpoint is not instance identity.** Changing the daemon endpoint or current instance member must not silently redefine the logical environment/instance reference.
+5. **No implied scheduler.** Supporting a remote endpoint does not mean the plugin selects cluster members, performs placement, or provides failover. Those remain external or deployment-level concerns.
+6. **Transport-independent provider semantics.** Local and remote access should produce the same documented provider-level lifecycle and execution semantics, except where the transport has a real observable limitation.
+7. **Failure is explicit.** Unreachable endpoints, authentication failures, certificate errors and daemon-side operation failures must remain distinguishable; they must not be reported as missing instances or trigger destructive recreation.
+
+### Consequences for the implementation choice
+
+The CLI and direct API options remain open. If the CLI is used, the implementation must still make the selected remote/client context explicit and test non-interactive authentication and failure reporting. If the API is used directly, the implementation must own TLS trust configuration and the async-operation/WebSocket mechanics recorded in the Incus skills source. Neither choice removes the need to define the control-plane trust boundary.
+
+A useful first compatibility target may be one explicitly configured daemon context, with local Unix-socket and remote TLS as selectable connection modes. Whether both modes belong in the first release is still a deployment and implementation-scope decision; this investigation does not decide it.
+
