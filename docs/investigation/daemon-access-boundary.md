@@ -1,6 +1,7 @@
 # Investigation: Incus daemon access boundary
 
-- Status: Evidence-backed options; deployment choice open
+- Status: Remote TLS primary; local Unix socket supported as an optional local connection mode
+- Decision: [0003 — Remote TLS primary, local socket optional](../decisions/0003-remote-tls-primary.md)
 - Incus skills source baseline: `incus-skills/incus-skills` revision `e9384162632acad6a6472ee06000b12d17de98a9`
 - Underlying API source recorded by that revision: Incus v7.0.1 Swagger `doc/rest-api.yaml`, blob `a16c6804c689d0864cb1989cc43902919c4d3fc3`
 
@@ -37,16 +38,16 @@ These can differ. The provider should not assume that the daemon is local merely
 - Avoid implementing a generic multi-cluster scheduler or node-selection service. The plugin's provider needs a configured daemon/client context; placement policy may be external.
 - Do not assume that a single Incus CLI configuration or a single daemon endpoint automatically provides the desired multi-node failover/migration behaviour.
 
-## Open deployment question
+## Remaining deployment questions
 
-Where will the Hermes process that loads `hermes-incus` run relative to the Incus cluster?
+The primary access mode is selected, but these details remain open:
 
-- On an Incus member, with access to its local Unix socket?
-- Outside the cluster, connecting to a remote daemon over HTTPS?
-- Inside an Incus instance itself, using remote TLS access to control one or more Incus endpoints?
-- A mixture, where local access is the default and remote endpoints are explicitly configured?
+- Which named remote and endpoint configuration mechanism should the plugin consume?
+- How are TLS client certificates provisioned, rotated and revoked for each Hermes deployment?
+- Is local Unix-socket access enabled only by explicit configuration?
+- Which Incus authorization mechanism and minimum version provide the required project confinement?
 
-The answer determines the first supported authentication/configuration path and whether the CLI can rely on an existing Incus client configuration or needs an explicit remote client setup. It does not change the plugin's bounded ownership.
+These questions do not change the remote-first decision or the plugin's bounded ownership.
 
 ## Source evidence
 
@@ -65,7 +66,7 @@ The deployment location has not been selected. The current evidence supports kee
 | Inside an Incus instance | Remote HTTPS with TLS client certificate | The process is still a remote API client from the daemon's perspective; container placement does not make the daemon local. | How control-plane credentials are provisioned and protected inside that runtime, and whether the agent should have any direct daemon authority. |
 | Mixed / multiple placements | Explicitly configured local or remote access | More than one access mode may be useful, but the provider must not silently select an endpoint based on ambient machine state. | Which modes are supported initially and how endpoint selection is configured per provider/environment. |
 
-These are deployment options, not decisions. In particular, the wider architecture does not imply that Hermes must run inside the containers it manages, nor that it must run on an Incus member.
+These are placement options, not mutually exclusive product architectures. The selected connection priority is remote TLS first, with local Unix-socket access supported when explicitly configured. The wider architecture does not imply that Hermes must run inside the containers it manages, nor that it must run on an Incus member.
 
 ### Requirements that do not depend on the selected topology
 
@@ -116,5 +117,5 @@ The pinned Incus skills snapshot records Unix-socket access and remote TLS clien
 
 The CLI therefore remains the lower-protocol-complexity candidate for an initial adapter, but it is not automatically safer: its configuration and default-remote behaviour must be controlled. Direct API access may become justified if the CLI cannot satisfy a demonstrated lifecycle, cancellation, stream or configuration requirement.
 
-No transport or authentication method is selected by this investigation.
+The access priority is selected; the exact client implementation and credential provisioning details remain open.
 
