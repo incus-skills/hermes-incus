@@ -164,3 +164,20 @@ The API/client boundary is now explicit:
 - No Go dependency is planned for the Python plugin v1. The Go client is a reference implementation. A Go helper/sidecar is an escalation only if Python/CLI options demonstrably fail and the helper boundary is justified.
 
 Recorded Decision 0003, updated the daemon-access investigation and project state, and created [incus-api-cli-client-boundary.md](docs/investigation/incus-api-cli-client-boundary.md). The exact remote configuration/credential provisioning mechanism and CLI exec conformance remain open.
+
+
+## 2026-12-08 — Comparative exec-protocol evidence reviewed from incus-skills
+
+Inspected the user's separate `incus-skills/incus-skills` repository at revision `e9384162632acad6a6472ee06000b12d17de98a9`, specifically its README, instance exec reference, endpoint map, async-operation reference and WebSocket-session reference. This was used as comparative evidence only; no dependency or wholesale adoption is proposed.
+
+Findings relevant to the Hermes adapter:
+- Incus recorded-output exec and live WebSocket exec are distinct modes. Recorded output is not a live, cancellable process stream.
+- Live exec uses four transient WebSocket channels (stdin, stdout, stderr, control); the client must retrieve the operation metadata promptly and connect all four concurrently.
+- The control channel carries control/exit information; I/O channels carry raw bytes. The API reference explicitly calls out concurrent reads/writes, timeout handling, and operation-state checks after a WebSocket drop.
+- The inspected skills tree is a Markdown knowledge base with no runtime dependency and is pinned to an Incus v7.0.1 API baseline. It cannot verify claims about later Incus 7.5 behaviour.
+
+Cross-checking the pinned Hermes source exposed an important shell-contract refinement: `BaseEnvironment` supplies a Bash script to `_run_bash()`; the Incus adapter must preserve Bash semantics and the login/non-login mode rather than blindly wrapping commands in `/bin/sh -c`.
+
+Hermes' wait loop also requires a process-like handle with polling, output draining, stdin support and a kill path used on timeout/interruption. Therefore local CLI termination must be tested against remote process and descendant lifetime; it cannot be assumed to kill the remote process tree. The supplied reports about child survival, Incus 7.5 event-listener fragility and a keepalive/RST race remain test hypotheses pending independent verification.
+
+Updated `docs/investigation/incus-api-cli-client-boundary.md` with the comparison and its implications. The selected transport strategy is unchanged: CLI first, direct Python REST/WebSocket only for a demonstrated gap, and no Go runtime dependency without a separate justification.
