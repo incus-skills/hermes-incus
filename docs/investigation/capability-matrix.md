@@ -15,7 +15,7 @@ The Incus skills repository is a selective, intent-oriented interface derived fr
 | Concern | Hermes / Docker behaviour observed | Incus mechanism evidenced in the pinned skills | Mapping status |
 |---|---|---|---|
 | Provider registration | External `TerminalEnvironmentProvider` via `ctx.register_terminal_environment_provider()`; factory resolves non-built-in backend names through registry. | Not Incus-specific. | **Known fit:** no core fork expected. |
-| Resource identity | Docker containers carry Hermes labels for profile, task, environment fingerprint, egress posture and workspace identity; lookup/reuse is label-based. | Incus instances have names and projects; creation is scoped by project. | **Open:** define stable name/identity, collision policy, project scope, and cross-process lookup. |
+| Resource identity | Docker containers carry Hermes labels for profile, task, environment fingerprint, egress posture and workspace identity; lookup/reuse is label-based. | Incus instances have names and projects; creation is scoped by project. | **Open:** define stable name/identity, collision policy, project scope, and cross-process lookup. Wider-system compatibility favours keeping logical agent identity distinct from node placement and instance name; the plugin does not own that logical identity system. |
 | Create lifecycle | Docker `run -d` creates and starts a long-lived container in one operation. | Incus create and start are separate operations; state changes return async operation URLs and must be waited on. | **Known semantic difference:** lifecycle must be explicit and async-aware. |
 | Resume / reuse | Docker locates labelled prior containers, validates image/network posture, restarts stopped instances, and recreates missing ones. | Incus can query instance config/state and start stopped instances; project is part of instance creation scope. | **Open:** define reattach, image/config drift, missing-instance recovery and race handling. |
 | Foreground command | Docker executes shell commands with `docker exec`; Hermes base environment owns command/session semantics. | Incus `POST /1.0/instances/{name}/exec` uses an async operation plus WebSocket fds; the Incus CLI wraps this protocol. | **Known capability, open adapter choice:** CLI vs REST/WebSocket client. |
@@ -33,6 +33,22 @@ The Incus skills repository is a selective, intent-oriented interface derived fr
 | Health / setup | Provider supplies cheap `is_available` / `probe`, setup instructions, post-setup and doctor checks. | Incus API exposes server info/extensions; local Unix socket and remote TLS client-certificate auth are documented in Incus core skill. | **Potential fit:** local/remote endpoint discovery and auth checks need a deliberate configuration model. |
 | Remote daemon | Docker backend targets a Docker daemon through its CLI/runtime environment. | Incus supports local Unix socket and remote TLS client certificates. | **Open:** user has not yet specified local daemon, remote server, or both. |
 | Hosted Hermes scopes | Provider ABC has `serves_hosted_scopes`; hosted-scope contract requires per-agent identity, scoped calls, long-lived process methods and network isolation. | Incus has projects, instances, operations and network controls; no Hermes-specific hosted-scope adapter exists yet. | **Out of initial assumption:** do not claim hosted-scope support unless the full contract is implemented and tested. |
+
+## Wider-system compatibility constraints (not plugin-owned features)
+
+The intended deployment context includes profile-based agent delegation, an external cluster coordinator, persistent Hermes agents on multiple Incus nodes, and possible Incus instance migration over an overlay network. This does not add those capabilities to the plugin's feature scope. It changes how some existing mappings must be evaluated:
+
+| Concern | Compatibility question for this plugin | Ownership boundary |
+|---|---|---|
+| Logical identity | Can an externally managed agent remain identifiable when its Incus instance is reattached or its node placement changes? Avoid treating a node-local name as the only identity. | Logical agent identity and registration belong to the surrounding system. |
+| Instance ownership | Can the provider distinguish instances it created from instances it merely attached to or that another controller manages? | The plugin must enforce its own explicit cleanup/ownership contract; it is not the global lifecycle authority. |
+| Persistence | Can an instance outlive a terminal-environment object, session or Hermes process when configured to do so? | Persistence policy must be explicit; the plugin does not supervise the Hermes agent process as a cluster service. |
+| Reattachment | Can a provider reconnect to a known instance without assuming it is on the original node? | Placement and reattachment orchestration may be external. |
+| Migration | Do identity, references and cleanup semantics avoid making migration impossible or unsafe? | Incus performs instance migration; the plugin does not implement cluster-wide migration policy or coordination. |
+| Coordination | Can external systems inspect/manage instances without relying on private plugin state? | Scheduling, leases, health, reassignment and membership remain external. |
+| Network | Does configuration avoid hard-coding one overlay network or assuming node connectivity is managed here? | Headscale/Tailscale and daemon reachability are deployment concerns, not plugin-managed services. |
+
+These are design constraints and future test questions, not a reason to introduce speculative APIs now. Implement only the smallest mechanisms required by the Hermes provider contract and demonstrated Incus use cases.
 
 ## Important protocol details
 
