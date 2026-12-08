@@ -68,6 +68,20 @@ The Incus API provides exec over an asynchronous operation and four WebSocket ch
 
 The Incus SFTP WebSocket is a separate protocol. It should not be added merely because it exists: Hermes' BaseEnvironment already supplies a default bounded file-fetch path over command execution. SFTP may become useful for performance or large-file operations, but that needs a demonstrated requirement.
 
+## Wider-system compatibility and ownership boundary
+
+The wider intended deployment may run persistent Hermes agents in Incus instances distributed across nodes, with external components handling profile delegation and cluster coordination. That context must inform the adapter's lifecycle semantics without turning the adapter into an agent orchestrator.
+
+In particular:
+- Keep the lifetime of a Hermes `BaseEnvironment` object distinct from the lifetime of its Incus instance.
+- Do not make terminal-session cleanup synonymous with stopping or deleting an instance unless the configured ownership/persistence mode explicitly requires it.
+- Where the provider can attach to externally provisioned instances, distinguish attachment from ownership so cleanup cannot destroy resources it did not create or is not authorized to manage.
+- Avoid making a logical agent's identity depend solely on a node-local instance name. The provider may use Incus instance references, but external logical identity and cluster registration are not its responsibility.
+- Avoid private state that prevents an external controller from inspecting or managing the Incus instance through supported Incus interfaces.
+- Do not implement scheduling, cluster membership, leases, health monitoring, profile delegation, A2A, overlay networking or migration orchestration here.
+
+These constraints do not justify inventing a generalized agent lifecycle API before a concrete provider requirement exists.
+
 ## Process and lifecycle distinctions
 
 Hermes environment lifecycle is not equivalent to instance lifecycle:
