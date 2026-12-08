@@ -51,3 +51,16 @@ The initial matrix now captures the most consequential semantic differences:
 - Incus mounts and network configuration are expressed as instance devices.
 
 Created `docs/investigation/capability-matrix.md` to track Hermes contract, Docker behaviour, Incus mechanism and unresolved mapping separately. No implementation assumptions have been frozen.
+
+
+## 2026-12-08 — Hermes BaseEnvironment contract traced
+
+Inspected `terminal_backends/environment.py` and the official Singularity plugin implementation.
+
+Confirmed that Hermes `BaseEnvironment` already owns the shared execution/session machinery: shell environment snapshots, cwd tracking, command wrapping, timeout/interrupt handling, output capture, stdin, and long-lived/background process support. The abstract backend responsibilities are principally `_run_bash()` and `cleanup()`; the official Singularity plugin subclasses this base, launches a local client process for each Bash command, and optionally supplies `exec_prefix()` for interactive stream consumers.
+
+This materially narrows the likely Incus adapter. We should reuse Hermes' base environment rather than implement a parallel terminal/session layer. The remaining transport decision is whether to launch the Incus CLI as the local process (letting it handle the exec WebSocket protocol) or implement the REST/WebSocket protocol directly.
+
+Created `docs/investigation/hermes-environment-contract.md` to preserve the exact contract, candidate architecture, transport questions, lifecycle distinctions and security constraints.
+
+Still unresolved: Incus container vs VM scope; local vs remote daemon target; stable instance identity and persistence policy; required Docker feature parity; stream support; Hermes compatibility floor.
