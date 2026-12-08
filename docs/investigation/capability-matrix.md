@@ -1,0 +1,62 @@
+# Initial Capability / Semantics Matrix
+
+This is an evidence-backed starting matrix, not a target feature specification. "Known" means supported by the inspected source or the pinned Incus skill record. "Open" means the mapping still needs implementation-level verification.
+
+## Reference baselines
+
+- Hermes Agent: `NousResearch/hermes-agent` commit `9dcc0aec470f261d7f37eef53428b0532c01d0e4`.
+- Incus skills: `incus-skills/incus-skills` commit `e9384162632acad6a6472ee06000b12d17de98a9`.
+- Incus API source recorded by that skills repository: Incus v7.0.1, `lxc/incus/doc/rest-api.yaml`, blob `a16c6804c689d0864cb1989cc43902919c4d3fc3`.
+
+The Incus skills repository is a selective, intent-oriented interface derived from the Swagger specification, not a complete API catalogue. Its provenance and conformance records should remain attached to any claims we reuse.
+
+## Matrix
+
+| Concern | Hermes / Docker behaviour observed | Incus mechanism evidenced in the pinned skills | Mapping status |
+|---|---|---|---|
+| Provider registration | External `TerminalEnvironmentProvider` via `ctx.register_terminal_environment_provider()`; factory resolves non-built-in backend names through registry. | Not Incus-specific. | **Known fit:** no core fork expected. |
+| Resource identity | Docker containers carry Hermes labels for profile, task, environment fingerprint, egress posture and workspace identity; lookup/reuse is label-based. | Incus instances have names and projects; creation is scoped by project. | **Open:** define stable name/identity, collision policy, project scope, and cross-process lookup. |
+| Create lifecycle | Docker `run -d` creates and starts a long-lived container in one operation. | Incus create and start are separate operations; state changes return async operation URLs and must be waited on. | **Known semantic difference:** lifecycle must be explicit and async-aware. |
+| Resume / reuse | Docker locates labelled prior containers, validates image/network posture, restarts stopped instances, and recreates missing ones. | Incus can query instance config/state and start stopped instances; project is part of instance creation scope. | **Open:** define reattach, image/config drift, missing-instance recovery and race handling. |
+| Foreground command | Docker executes shell commands with `docker exec`; Hermes base environment owns command/session semantics. | Incus `POST /1.0/instances/{name}/exec` uses an async operation plus WebSocket fds; the Incus CLI wraps this protocol. | **Known capability, open adapter choice:** CLI vs REST/WebSocket client. |
+| Output / exit code | Docker command execution returns stdout/stderr and exit status through Hermes environment contract. | Incus exec WebSocket has stdin/stdout/stderr/control channels; `record-output` can capture output for non-interactive commands when the extension is available. | **Open:** choose reliable output path; handle transient fds and operation failure. |
+| Interactive / long-lived process | Docker environment can expose an `exec_prefix()` and supports Hermes stream consumers. | Incus exec is a WebSocket session; all four fds must connect concurrently. Closing exec WebSockets ends the process. | **Potential fit:** must implement concurrency, framing, cancellation, timeouts and close semantics. |
+| File tools | Hermes routes file tools through the environment's execution/filesystem behaviour; Docker mounts its writable filesystem and optional host paths. | Incus exposes SFTP over WebSocket and CLI `incus file push/pull/list/delete`; disk devices can mount host paths into an instance. | **Open:** decide whether Hermes file operations use command execution, SFTP, CLI, or a shared filesystem adapter. |
+| Host workspace mounts | Docker supports explicit volumes and optional cwd-to-workspace bind mounting; mount identity affects reuse. | Incus `disk` devices bind host sources to instance paths; device changes may require restart. | **Potential fit:** map read/write, path canonicalization, permissions, hotplug and mount identity. |
+| Skills / credentials | Docker mounts skills and selected credential files read-only; env forwarding is explicitly filtered and egress credentials have special handling. | Incus disk devices support host path mounts; Incus security/ID mapping controls access. | **Open and security-sensitive:** reproduce least-privilege mounts without exposing host secrets or daemon credentials. |
+| CPU / memory / disk | Docker applies CPU and memory cgroup limits, PID limits, shared-memory sizing, optional disk quota (driver-dependent). | Incus has typed CPU/memory/process limits and disk-device I/O limits. Container and VM enforcement differ; VM memory is allocation, not container-style reclaim. | **Partial mapping:** normalize intent, not Docker option names; test containers and VMs separately. |
+| Network | Docker can disable networking, set network mode, and uses egress proxy/CA configuration with reuse fingerprinting. | Incus uses NIC devices and network objects; proxy devices provide port forwarding. | **Open:** define isolated/default network policy and egress controls; do not silently equate Incus defaults with Docker's. |
+| Security boundary | Docker drops capabilities, applies no-new-privileges/PID limits and treats container as sandbox; Hermes provider flags affect approval behaviour. | Incus containers are unprivileged by default; privileged mode removes primary UID mapping boundary. AppArmor/seccomp and typed security keys govern isolation. | **Critical open decision:** `skip_container_guards` must be justified by the actual Incus profile/mount posture, not merely by `is_container=True`. |
+| Persistence | Docker writable layer plus `/root` and `/workspace` mounts can survive turns and process restarts; cleanup may leave containers running or stop/remove them depending on mode. | Incus instances and storage volumes persist on the daemon until explicitly stopped/deleted; snapshots and lifecycle are daemon-managed. | **Open:** decide persistence levels and cleanup ownership. Avoid accidental indefinite instance accumulation. |
+| Idle reclaim | Docker has stop-idle, startup orphan reaping, ownership handback and asynchronous teardown. | Incus supports stop/freeze/snapshot/delete and state/event observation. | **Open:** map Hermes idle cleanup to stop/freeze, not delete, where appropriate; recovery and ownership must be designed. |
+| Containers vs VMs | Docker backend is container-specific. | Incus instances include both containers and VMs; VM console and guest execution have different operational requirements. | **Open:** initial release may need to scope to containers; VM support is not assumed. |
+| Health / setup | Provider supplies cheap `is_available` / `probe`, setup instructions, post-setup and doctor checks. | Incus API exposes server info/extensions; local Unix socket and remote TLS client-certificate auth are documented in Incus core skill. | **Potential fit:** local/remote endpoint discovery and auth checks need a deliberate configuration model. |
+| Remote daemon | Docker backend targets a Docker daemon through its CLI/runtime environment. | Incus supports local Unix socket and remote TLS client certificates. | **Open:** user has not yet specified local daemon, remote server, or both. |
+| Hosted Hermes scopes | Provider ABC has `serves_hosted_scopes`; hosted-scope contract requires per-agent identity, scoped calls, long-lived process methods and network isolation. | Incus has projects, instances, operations and network controls; no Hermes-specific hosted-scope adapter exists yet. | **Out of initial assumption:** do not claim hosted-scope support unless the full contract is implemented and tested. |
+
+## Important protocol details
+
+### Incus operations
+
+- State-changing calls return `202 Accepted` with an operation URL.
+- Wait for the operation to complete before assuming the instance/configuration change is visible.
+- Creating an instance does not start it; start is a separate state operation.
+- A busy-instance failure may surface during operation wait, after the request was accepted. Retry the complete operation after the instance reaches a stable state.
+
+### Incus exec and file sessions
+
+- Exec is a two-phase HTTP + WebSocket operation.
+- Its fd map is transient and must be retrieved immediately while the operation is running.
+- stdin, stdout, stderr and control WebSockets must connect concurrently.
+- Text frames are JSON control messages; binary frames carry raw I/O.
+- Closing all exec WebSockets ends the process.
+- SFTP is a separate WebSocket protocol session; the Incus CLI handles the details for `incus file` operations.
+
+These are meaningful design constraints for a Hermes adapter. They make it unsafe to treat Incus exec as a simple synchronous HTTP command.
+
+## Immediate follow-up
+
+1. Inspect Hermes `BaseEnvironment` and its process/session wrapper to identify exactly which methods a provider must implement or inherit.
+2. Compare the official Singularity environment implementation and tests to identify the minimum viable external-plugin pattern.
+3. Decide whether the first adapter uses the Incus CLI as a protocol client or implements the Incus REST/WebSocket interactions directly. The choice should follow required stream and file semantics, not preference alone.
+4. Define the initial instance type and daemon connectivity target before choosing identity and persistence.
