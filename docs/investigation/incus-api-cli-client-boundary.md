@@ -102,3 +102,12 @@ Source references:
 - [Incus exec reference](https://github.com/incus-skills/incus-skills/blob/e9384162632acad6a6472ee06000b12d17de98a9/instances/references/exec.md)
 - [Incus WebSocket sessions reference](https://github.com/incus-skills/incus-skills/blob/e9384162632acad6a6472ee06000b12d17de98a9/core/references/websocket-sessions.md)
 - [Hermes BaseEnvironment at pinned baseline](https://github.com/NousResearch/hermes-agent/blob/9dcc0aec470f261d7f37eef53428b0532c01d0e4/terminal_backends/environment.py)
+
+
+## Execution-mode and evidence-traceability refinement
+
+The distinction between recorded-output/non-WebSocket exec and live WebSocket exec is now treated as a first-class contract selector, not merely an output-routing detail. The two modes have different result paths and cancellation semantics. Conformance cases must state the selected mode; Python subprocess capture does not establish which daemon-side mode was used. See [execution conformance and evidence traceability](execution-conformance-traceability.md).
+
+The Incus skills repository's operational documentation is not merely inferred from Swagger: its audit/update workflow includes specification inspection, endpoint derivation and testing against an operational Incus node API server. Such records are secondary empirical evidence (E3) when the specific test provenance and conditions are identifiable. They are not automatically primary evidence for this plugin's target daemon, version, transport or topology. hermes-incus primary verification (E5) is reserved for reproducible tests run against its declared target conditions.
+
+Hermes timeout is enforced in the shared BaseEnvironment wait path, which invokes backend process termination. The adapter must establish the remote effect of terminating the local CLI, including descendants; `setsid` without a remote signalling/control mechanism is insufficient. Reported Incus 7.5 event-stream and keepalive/RST behaviours remain hypotheses until tied to source or reproducible tests.
