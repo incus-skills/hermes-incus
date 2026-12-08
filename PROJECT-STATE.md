@@ -8,7 +8,7 @@ The repository is the durable record of the investigation. Keep verified upstrea
 
 ## Current status
 
-**Phase:** upstream contract discovery.
+**Phase:** upstream contract discovery and adapter design.
 
 **Implementation status:** no plugin code exists yet.
 
@@ -60,7 +60,7 @@ The phrase "Incus to the same extent as Docker" is not yet reduced to a feature 
 
 - Selecting an Incus backend through Hermes configuration and setup.
 - Creating, starting, resuming, stopping, deleting, and recovering Incus instances.
-- Supporting both Incus containers and VMs, or explicitly delimiting the initial supported instance type.
+- Supporting Incus system containers in the first implementation. VM support is deferred by [Decision 0001](docs/decisions/0001-container-first-zfs.md).
 - Running foreground commands with correct cwd, environment, timeout, exit status, stdout/stderr, and cancellation semantics.
 - Supporting long-lived/background processes and interactive stdin/stdout streams.
 - Making Hermes file tools and code execution operate on the same filesystem as terminal commands.
@@ -75,7 +75,8 @@ The phrase "Incus to the same extent as Docker" is not yet reduced to a feature 
 ## Initial design constraints
 
 - **No implementation contract is frozen yet.** The provider ABC is confirmed; Incus API choices, environment object shape, and lifecycle model are not.
-- **Do not assume container and VM parity.** A VM may need an agent/exec transport and file transfer strategy that differs from a container's native exec path.
+- **Containers first.** The initial implementation and tests target Incus system containers only. VM support is deferred; keep the provider design reasonably extensible but do not introduce VM branches or abstractions without a concrete need.
+- **ZFS deployment baseline.** The maintainer has standardized the target cluster on ZFS. Treat this as deployment context, not a plugin-wide storage requirement. Verify Incus 7.4 refresh-migration constraints before relying on them; migration is not an initial plugin feature.
 - **Do not infer Docker semantics from matching option names.** Map each Hermes behaviour to an Incus capability and record mismatches explicitly.
 - **Preserve the security meaning of provider flags.** In particular, `skip_container_guards` is a security decision, not a convenience switch. An Incus instance with host mounts or privileged configuration may require different approval behaviour.
 - **Keep Incus access configurable.** Local Unix-socket access and remote Incus API access may have different authentication, trust, and failure characteristics; decide based on evidence and user requirements.
@@ -85,14 +86,13 @@ The phrase "Incus to the same extent as Docker" is not yet reduced to a feature 
 
 ## Open questions
 
-1. Is the initial target Incus containers only, or containers and VMs?
-2. Is the primary deployment a local Incus daemon, a remote Incus server, or both?
-3. What should the instance identity and persistence model be: shared per Hermes profile, per session, per task, or selectable?
-4. Which host directories should be mounted into an instance, and under what read/write policy?
-5. Should instances be created from images, profiles, pre-existing instances, or a combination?
-6. Which Docker capabilities are actually in use / desired in Hermes (resource controls, networking, volumes, host user mapping, image pinning, etc.)?
-7. Is optional interactive desktop/browser support in scope, or should the first version focus on shell/file/code execution?
-8. What is the intended compatibility floor for Hermes versions?
+1. Is the primary deployment a local Incus daemon, a remote Incus server, or both?
+2. What should the instance identity and persistence model be: shared per Hermes profile, per session, per task, or selectable?
+3. Which host directories should be mounted into an instance, and under what read/write policy?
+4. Should instances be created from images, profiles, pre-existing instances, or a combination?
+5. Which Docker capabilities are actually in use / desired in Hermes (resource controls, networking, volumes, host user mapping, image pinning, etc.)?
+6. Is optional interactive desktop/browser support in scope, or should the first version focus on shell/file/code execution?
+7. What is the intended compatibility floor for Hermes versions?
 
 ## Next investigation steps
 
