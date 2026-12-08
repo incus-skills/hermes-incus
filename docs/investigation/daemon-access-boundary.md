@@ -83,3 +83,38 @@ The CLI and direct API options remain open. If the CLI is used, the implementati
 
 A useful first compatibility target may be one explicitly configured daemon context, with local Unix-socket and remote TLS as selectable connection modes. Whether both modes belong in the first release is still a deployment and implementation-scope decision; this investigation does not decide it.
 
+## Incus client configuration and authorization findings
+
+A check against the current official Incus documentation adds detail beyond the pinned v7.0.1 skills snapshot. Treat these as current-documentation findings that still need verification against the actual minimum Incus version chosen for the plugin.
+
+### CLI remote configuration
+
+- The Incus CLI has a predefined `local` remote and supports multiple named remote servers.
+- A CLI user can switch the default remote. Therefore an invocation that relies on the default is sensitive to mutable client configuration.
+- Remote entries can carry a project selection and remote-specific TLS client certificate/key material.
+- The CLI supports remote-specific client credentials, including `--tls-cert` and `--tls-key` on `incus remote add`.
+- The remote configuration can be provisioned globally or per user.
+
+**Adapter implication:** if the CLI is used, choose a named endpoint deliberately for each provider configuration and ensure every operation is directed to that endpoint and intended project. Do not depend on whichever remote is currently the CLI default, and do not let an agent-authored command change the provider's control-plane target.
+
+### Project selection is not project confinement
+
+Incus documentation distinguishes a remote's selected/default project from authorization restricting the client to particular projects. A configured `--project` is a selection convenience; it does not by itself confine the certificate. Restricted TLS client certificates can be limited to specified projects.
+
+**Adapter implication:** project selection and authorization must be treated as separate controls. If the provider is expected to operate within a project boundary, enforce that boundary through Incus authorization, not merely a client-side default project.
+
+### Authentication-version qualification
+
+The pinned Incus skills snapshot records Unix-socket access and remote TLS client-certificate authentication. Current official Incus documentation also describes OIDC as a remote authentication method. This is a version-sensitive observation, not a reason to add OIDC support now. Re-check the authentication methods and authorization extensions available in the selected Incus compatibility floor before defining supported credentials.
+
+### Updated transport comparison
+
+| Approach | Reuses | Provider must still own |
+|---|---|---|
+| Incus CLI | Incus remote configuration, authentication, API calls, async operations and exec/SFTP WebSocket protocol handling. | Explicit remote/project selection, subprocess lifecycle and cancellation verification, output/error mapping, and control-plane credential isolation. |
+| Direct REST/WebSocket | The same Incus daemon API without relying on CLI process state or CLI configuration. | Endpoint/TLS/OIDC configuration as supported, trust handling, async operation waits, transient exec fd acquisition, concurrent WebSocket setup, framing, cancellation and close/error handling. |
+
+The CLI therefore remains the lower-protocol-complexity candidate for an initial adapter, but it is not automatically safer: its configuration and default-remote behaviour must be controlled. Direct API access may become justified if the CLI cannot satisfy a demonstrated lifecycle, cancellation, stream or configuration requirement.
+
+No transport or authentication method is selected by this investigation.
+
