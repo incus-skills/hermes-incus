@@ -76,3 +76,24 @@ Accepted [Decision 0001](docs/decisions/0001-container-first-zfs.md):
 - Incus 7.4 `incus move --refresh` and cold-migration expectations are recorded as infrastructure assumptions to verify against exact versions, pool topology and cluster conditions. Migration is not an initial plugin feature.
 
 Updated PROJECT-STATE and the capability matrix to remove the container-vs-VM scope question. The next unresolved architectural decisions are daemon connectivity (local, remote or both) and instance identity/persistence.
+
+
+## 2026-12-08 — Wider deployment context clarified; plugin ownership remains bounded
+
+The maintainer clarified that the distributed Hermes-agent architecture is a **context-widening input to plugin design**, not an expansion of the plugin's responsibilities.
+
+The intended composition may include thin orchestrator profiles using advanced-delegation, named sub-agent profiles, an external Hermes cluster-coordination component, persistent Hermes agents running in Incus containers across nodes, and Headscale/Tailscale connectivity. This context makes lifecycle, persistence, identity, reattachment and mobility compatibility important design considerations.
+
+Accepted constraint: **architectural compatibility without architectural ownership**.
+
+The plugin remains responsible for its bounded Incus-backed Hermes integration. It must not absorb agent orchestration, profile delegation, cluster scheduling, leases, heartbeats, capability discovery, reassignment, A2A communication, overlay-network management or cluster-wide migration policy.
+
+Design consequences recorded:
+- Keep logical agent identity conceptually distinct from an Incus instance name and node placement, to the extent supported by the provider's actual identity contract.
+- Distinguish terminal-environment object lifetime from underlying instance lifetime; cleanup and deletion must follow explicit ownership/persistence semantics.
+- Avoid assuming the plugin is the only actor that can inspect or manage an instance.
+- Preserve composability with external controllers and coordination systems without hard-coding a particular implementation.
+- Treat migration as a compatibility consideration, not a plugin-owned orchestration feature.
+- Do not add speculative abstractions or implement adjacent systems merely because they appear in the wider architecture.
+
+Created [Decision 0002](docs/decisions/0002-architectural-compatibility-without-ownership.md) and updated project state, README and the capability/semantics matrix accordingly. The containers-first decision remains unchanged.
