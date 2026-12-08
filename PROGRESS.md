@@ -120,3 +120,20 @@ Reused the pinned Incus skills knowledge base to confirm the two documented API 
 Clarified three distinct locations: the Hermes/plugin process, the Incus daemon endpoint it controls, and the Incus member currently hosting the instance. A multi-node overlay network may provide reachability, but does not determine the plugin's access mode or transfer network management into plugin scope.
 
 Created [daemon-access-boundary.md](docs/investigation/daemon-access-boundary.md), linked it from PROJECT-STATE and updated the capability matrix. The deployment topology remains open; no local-only or remote-only implementation choice has been made.
+
+## 2026-12-08 — Daemon access options separated from deployment choice
+
+Continued the daemon-access investigation without treating the request to proceed as an answer to the deployment-topology question.
+
+The process hosting Hermes, the Incus daemon endpoint, and the member currently hosting an instance are distinct locations. The deployment could place Hermes on an Incus member using the local Unix socket, outside the cluster using remote TLS, inside an Incus instance using remote TLS, or across a mixture of placements. The wider architecture does not establish which applies.
+
+Expanded `docs/investigation/daemon-access-boundary.md` with the option matrix and topology-independent constraints:
+- explicit daemon/client target rather than an accidental ambient default;
+- separation of control-plane credentials from commands and mounts in target instances;
+- least-privilege daemon authority;
+- separation of endpoint identity from instance identity and placement;
+- no inference of scheduler/failover responsibility from remote access;
+- explicit distinction between endpoint/authentication failures and missing instances.
+
+No connection mode, CLI/API transport, or deployment topology has been selected. The next decision still requires the maintainer's intended Hermes process placement and initial access requirements.
+
