@@ -101,3 +101,29 @@ The phrase "Incus to the same extent as Docker" is not yet reduced to a feature 
 3. Inspect Incus API and CLI capabilities relevant to those contracts, using the existing Incus API/Swagger knowledge base as a reference where available.
 4. Build a capability/semantics matrix: Hermes contract × Docker behaviour × Incus mechanism × evidence × status/gap.
 5. Only then define the first implementation slice and test strategy.
+
+
+## Existing Incus API knowledge base
+
+The project should reuse the user's existing Incus skills repository rather than restating the API from scratch:
+
+- Repository: https://github.com/incus-skills/incus-skills
+- Pinned revision inspected: `e9384162632acad6a6472ee06000b12d17de98a9`
+- Upstream provenance recorded there: Incus v7.0.1, `lxc/incus/doc/rest-api.yaml`, blob `a16c6804c689d0864cb1989cc43902919c4d3fc3`.
+- Relevant skills/references: `core/SKILL.md`; `core/references/async-operations.md`; `core/references/websocket-sessions.md`; `instances/SKILL.md`; `instances/references/endpoints.md`; `lifecycle.md`; `exec.md`; `devices.md`; `security.md`; `limits.md`; `state.md`.
+- The skills tree is a selective intent-oriented interface derived from the Swagger specification, with source provenance and conformance artefacts. Treat it as a curated operational knowledge layer, not an exhaustive dump of the API.
+
+Key Incus distinctions already established by that source:
+
+- Mutating calls are asynchronous and return operation URLs; wait for completion.
+- Instance creation and start are separate operations.
+- Exec is an async operation with transient WebSocket fds for stdin, stdout, stderr and control; all four connections must be established concurrently.
+- SFTP is a separate WebSocket session; the CLI handles this protocol for `incus file` operations.
+- Incus instances can be containers or VMs, but resource and security semantics differ.
+- Container security is unprivileged by default; privileged mode removes the principal UID-mapping boundary.
+- Disk mounts are instance devices; changes may require restart. Network interfaces and port forwards are also configured through devices.
+- Local Unix-socket and remote TLS client-certificate authentication are distinct access modes.
+
+## Current capability mapping
+
+The first comparison is recorded in [the capability/semantics matrix](docs/investigation/capability-matrix.md). It distinguishes confirmed correspondences from unresolved design choices. In particular, Incus's async lifecycle and WebSocket exec protocol are not equivalent to Docker's create/start and exec CLI semantics, even where both ultimately provide shell execution.
