@@ -83,3 +83,10 @@ These are meaningful design constraints for a Hermes adapter. They make it unsaf
 - Initial target: Incus system containers only. VM support is deferred; see [Decision 0001](../decisions/0001-container-first-zfs.md).
 - Maintainer deployment baseline: ZFS-backed Incus storage across cluster nodes.
 - The reported Incus 7.4 `incus move --refresh` workflow is a deployment-level capability to validate against actual pool/cluster/version conditions. It is not part of the first plugin implementation contract.
+
+
+## Execution conformance and evidence provenance
+
+The separate [execution conformance traceability investigation](execution-conformance-traceability.md) now records the mode-specific Hermes requirements, evidence classes and test plan. In particular, recorded-output/non-WebSocket exec and live WebSocket exec are distinct execution contracts. Every conformance test must record the selected mode and cannot infer daemon-side behaviour from Python's local pipe capture.
+
+The existing incus-skills operational records are secondary empirical evidence because their audit/update process includes testing against an operational Incus node API server. This is stronger than spec-derived inference, but its applicability depends on the documented test provenance and matching daemon version, instance type, transport, project and topology. hermes-incus primary verification requires its own reproducible tests; the matrix must not silently promote secondary evidence to primary.
