@@ -157,3 +157,14 @@ Topology-independent requirements:
 - Distinguish endpoint/authentication failures from missing instances.
 - Do not infer placement or scheduling responsibilities from remote daemon support.
 
+
+
+## Execution conformance investigation added
+
+Created [execution-conformance-traceability.md](docs/investigation/execution-conformance-traceability.md) to relate Hermes BaseEnvironment requirements, Incus exec modes, the existing incus-skills operational evidence and tests against the target daemon.
+
+The evidence model now distinguishes specification (E1), API-derived documentation (E2), incus-skills operational tests (E3 secondary empirical evidence), open/unverified claims (E4), and hermes-incus target conformance tests (E5 primary evidence). The incus-skills audit process includes spec inspection, endpoint derivation and testing against an operational Incus node API server; E3 is assigned only where the specific test provenance and conditions can be identified.
+
+Recorded-output/non-WebSocket and live WebSocket exec are explicitly distinct modes. The conformance matrix therefore requires a mode dimension and separate checks for result delivery, stdin, cancellation and process lifetime. Hermes timeout handling is a backend termination requirement; local CLI termination must not be equated with remote process-tree termination. `setsid` alone does not provide remote signalling.
+
+The matrix also distinguishes same-environment concurrent exec from lifecycle-operation contention, and treats proposed CLI-to-WebSocket escalation triggers T1–T6 as hypotheses requiring confirmation against actual Hermes call paths. No transport change or implementation decision is made by this investigation.
