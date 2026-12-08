@@ -104,7 +104,7 @@ The phrase "Incus to the same extent as Docker" is not yet reduced to a feature 
 
 ## Open questions
 
-1. Is the primary deployment a local Incus daemon, a remote Incus server, or both?
+1. Where will the Hermes process run relative to Incus, and which daemon access mode is required: local Unix socket, remote HTTPS/TLS, or both? See [daemon access boundary](docs/investigation/daemon-access-boundary.md).
 2. What instance identity and persistence modes are required for the supported Hermes execution contexts? The provider's `task_id` is a context-dependent environment reuse key, not a universal agent identity; see [identity/persistence/cleanup investigation](docs/investigation/identity-persistence-cleanup.md).
 3. Which host directories should be mounted into an instance, and under what read/write policy?
 4. Should instances be created from images, profiles, pre-existing instances, or a combination?
