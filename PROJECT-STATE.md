@@ -145,3 +145,14 @@ Key Incus distinctions already established by that source:
 ## Current capability mapping
 
 The first comparison is recorded in [the capability/semantics matrix](docs/investigation/capability-matrix.md). It distinguishes confirmed correspondences from unresolved design choices. In particular, Incus's async lifecycle and WebSocket exec protocol are not equivalent to Docker's create/start and exec CLI semantics, even where both ultimately provide shell execution.
+
+### Daemon access boundary
+
+The deployment location of the Hermes/plugin process remains unanswered. Do not infer it from the intended use of Incus containers or the presence of a multi-node cluster. The design must distinguish process location, daemon endpoint and instance placement, and preserve local Unix-socket and remote TLS access as evidence-backed options until the deployment topology is established. See [daemon access boundary](docs/investigation/daemon-access-boundary.md).
+
+Topology-independent requirements:
+- Explicitly select the daemon/client context; do not rely on an unintended ambient default.
+- Keep Incus control-plane credentials out of target-instance commands and mounts.
+- Distinguish endpoint/authentication failures from missing instances.
+- Do not infer placement or scheduling responsibilities from remote daemon support.
+
