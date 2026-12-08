@@ -64,3 +64,15 @@ This materially narrows the likely Incus adapter. We should reuse Hermes' base e
 Created `docs/investigation/hermes-environment-contract.md` to preserve the exact contract, candidate architecture, transport questions, lifecycle distinctions and security constraints.
 
 Still unresolved: Incus container vs VM scope; local vs remote daemon target; stable instance identity and persistence policy; required Docker feature parity; stream support; Hermes compatibility floor.
+
+
+## 2026-12-08 — Initial instance scope decided
+
+Accepted [Decision 0001](docs/decisions/0001-container-first-zfs.md):
+
+- First implementation targets Incus system containers only.
+- VM support is deferred. The common provider/environment path should not be burdened with speculative VM branches.
+- The maintainer's cluster is standardized on ZFS. This is recorded as deployment context, not a universal plugin prerequisite.
+- Incus 7.4 `incus move --refresh` and cold-migration expectations are recorded as infrastructure assumptions to verify against exact versions, pool topology and cluster conditions. Migration is not an initial plugin feature.
+
+Updated PROJECT-STATE and the capability matrix to remove the container-vs-VM scope question. The next unresolved architectural decisions are daemon connectivity (local, remote or both) and instance identity/persistence.
