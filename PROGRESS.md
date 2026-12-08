@@ -151,3 +151,16 @@ The transport comparison now records the CLI as the lower-protocol-complexity ca
 
 No CLI/API transport, authentication mode or deployment topology has been selected.
 
+
+
+## 2026-12-08 — Remote-first access and API/CLI/client boundary selected
+
+The maintainer selected remote HTTPS/TLS client-certificate access as the primary Incus connection path, with local Unix-socket access as an optional local mode. This removes Hermes process placement as a prerequisite for connecting to Incus while preserving a local optimisation where appropriate. Project selection remains distinct from server-side authorization confinement; least-privilege, project-restricted TLS credentials are preferred where supported by the chosen Incus version.
+
+The API/client boundary is now explicit:
+- Swagger/OpenAPI is the API contract and capability reference, not a runtime dependency.
+- The Incus CLI is the initial exec transport candidate because it already implements Incus exec and its WebSocket protocol; its behaviour must be tested against Hermes BaseEnvironment.
+- Direct Python REST is appropriate for specific lifecycle/control operations when it provides a demonstrated advantage; generated SDKs require a separate coverage/maintenance/version review.
+- No Go dependency is planned for the Python plugin v1. The Go client is a reference implementation. A Go helper/sidecar is an escalation only if Python/CLI options demonstrably fail and the helper boundary is justified.
+
+Recorded Decision 0003, updated the daemon-access investigation and project state, and created [incus-api-cli-client-boundary.md](docs/investigation/incus-api-cli-client-boundary.md). The exact remote configuration/credential provisioning mechanism and CLI exec conformance remain open.
